@@ -8,6 +8,7 @@ import { THEMES, CARD_THEMES, CARD_FONTS, cardTheme, type CardCustom } from "@/l
 import { BLOCK_DEFS, BLOCK_MAP, type Field, type SubField } from "@/lib/blocks";
 import { newBlock, uid } from "@/lib/store";
 import { TEMPLATES, templateBlocks, type CardTemplate } from "@/lib/templates";
+import { BIZ_TYPES, BLOCK_SHORT, type BizType } from "@/lib/suggestions";
 import { saveCard } from "@/lib/db";
 import type { Permissions } from "@/lib/admin-store";
 import CardRenderer from "./CardRenderer";
@@ -37,6 +38,8 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
   const [sel, setSel] = useState<Sel>(card.blocks[0]?.id ?? (perms.editStructure ? "style" : null));
   const [adding, setAdding] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [suggesting, setSuggesting] = useState(false);
+  const [bizSel, setBizSel] = useState<string | null>(null);
   const [tplConfirm, setTplConfirm] = useState<CardTemplate | null>(null);
   const [toDelete, setToDelete] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -82,6 +85,12 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
     setSel(blocks[0]?.id ?? null);
     setPicking(false);
     setTplConfirm(null);
+  }
+
+  /** Applique le préréglage de design d'un type d'activité (thème + police + design profil/QR). */
+  function applyBizStyle(biz: BizType) {
+    if (!perms.editStructure) return;
+    commit({ ...card, themeIndex: biz.themeIndex, custom: { ...card.custom, font: biz.font, ...(biz.custom || {}) } });
   }
 
   function saveNow() {
@@ -270,6 +279,11 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
               ✨ Partir d&apos;un modèle
             </button>
           )}
+          {perms.editStructure && (
+            <button className="btn" style={{ justifyContent: "center", padding: 11, marginTop: 4, fontWeight: 700, borderColor: "#f5d98a", background: "linear-gradient(135deg, #FFF8E6, #FFFFFF)" }} onClick={() => { setSuggesting(true); setBizSel(null); }}>
+              💡 Suggestions pour mon activité
+            </button>
+          )}
         </div>
 
         {/* ===== Colonne centrale : aperçu live ===== */}
@@ -341,6 +355,25 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
                   <label className="lbl">Arrondi des sections : {card.custom?.radius ?? 20}px</label>
                   <input type="range" min={0} max={28} value={card.custom?.radius ?? 20}
                     onChange={(e) => setCustom({ radius: Number(e.target.value) })} style={{ width: "100%", accentColor: "#E8A800" }} />
+                </div>
+                <div style={{ gridColumn: "1/-1", fontSize: 12, fontWeight: 700, color: "var(--txt)", marginTop: 2 }}>📐 Marges & espacements</div>
+                <div>
+                  <label className="lbl">Marges extérieures : {card.custom?.pagePad ?? 11}px</label>
+                  <input type="range" min={0} max={24} value={card.custom?.pagePad ?? 11}
+                    onChange={(e) => setCustom({ pagePad: Number(e.target.value) })} style={{ width: "100%", accentColor: "#E8A800" }} />
+                </div>
+                <div>
+                  <label className="lbl">Espace entre les blocs : {card.custom?.blockGap ?? 8}px</label>
+                  <input type="range" min={0} max={28} value={card.custom?.blockGap ?? 8}
+                    onChange={(e) => setCustom({ blockGap: Number(e.target.value) })} style={{ width: "100%", accentColor: "#E8A800" }} />
+                </div>
+                <div style={{ gridColumn: "1/-1" }}>
+                  <label className="lbl">Marge intérieure des blocs : {card.custom?.secPad ?? 12}px</label>
+                  <input type="range" min={0} max={22} value={card.custom?.secPad ?? 12}
+                    onChange={(e) => setCustom({ secPad: Number(e.target.value) })} style={{ width: "100%", accentColor: "#E8A800" }} />
+                  <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>
+                    Réduisez pour que vos images (galerie, produits…) occupent toute la largeur et ressortent davantage.
+                  </p>
                 </div>
                 <div>
                   <label className="lbl">Format des images</label>
@@ -459,7 +492,21 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
                     <option value="center">Centré</option>
                   </select>
                 </div>
-                <div />
+                <div>
+                  <label className="lbl">✨ Design des coordonnées</label>
+                  <select className="in" value={card.custom?.heroContactStyle || ""}
+                    onChange={(e) => setCustom({ heroContactStyle: e.target.value })}>
+                    <option value="">Lignes (téléphone, email… en toutes lettres)</option>
+                    <option value="buttons">Boutons libellés (Appeler, Email…)</option>
+                    <option value="icons">Icônes rondes seules (épuré)</option>
+                    <option value="bar">Barre d'icônes compacte</option>
+                    <option value="cards">Cartes (grille 2 colonnes)</option>
+                    <option value="minimal">Minimal (liens discrets)</option>
+                  </select>
+                  <p style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 4 }}>
+                    « Icônes » et « Barre » masquent le texte des coordonnées pour un rendu plus moderne et épuré.
+                  </p>
+                </div>
                 <ColorField label="Fond des modules du profil (chips, contact)" value={card.custom?.heroPillBg || "#ffffff"}
                   onChange={(v) => setCustom({ heroPillBg: v })} onReset={() => setCustom({ heroPillBg: undefined })} />
                 <ColorField label="Texte des modules du profil" value={card.custom?.heroPillInk || "#ffffff"}
@@ -481,6 +528,18 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
                   <label className="lbl">Taille du QR code : {card.custom?.qrSize ?? 172}px</label>
                   <input type="range" min={120} max={260} step={4} value={card.custom?.qrSize ?? 172}
                     onChange={(e) => setCustom({ qrSize: Number(e.target.value) })} style={{ width: "100%", accentColor: "#E8A800" }} />
+                </div>
+                <div style={{ gridColumn: "1/-1" }}>
+                  <label className="lbl">🎟 Design de la carte QR (bas de carte)</label>
+                  <select className="in" value={card.custom?.qrStyle || "classic"}
+                    onChange={(e) => setCustom({ qrStyle: e.target.value })}>
+                    <option value="classic">Classique (bordure accent)</option>
+                    <option value="minimal">Minimal (sans cadre)</option>
+                    <option value="gradient">Dégradé coloré</option>
+                    <option value="dark">Sombre élégant</option>
+                    <option value="badge">Badge « Scannez-moi »</option>
+                    <option value="ticket">Ticket (bords crantés)</option>
+                  </select>
                 </div>
                 <ColorField label="Couleur de la bordure & de l'ombre du QR" value={card.custom?.qrColor || cardTheme(card.themeIndex).accent}
                   onChange={(v) => setCustom({ qrColor: v })} onReset={() => setCustom({ qrColor: undefined })} />
@@ -759,6 +818,71 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
           onConfirm={() => applyTemplate(tplConfirm)}
         />
       )}
+
+      {/* ===== Suggestions par activité (modal) ===== */}
+      {suggesting && (() => {
+        const biz = BIZ_TYPES.find((b) => b.id === bizSel) || null;
+        const present = new Set(card.blocks.map((b) => b.type));
+        const close = () => { setSuggesting(false); setBizSel(null); };
+        return (
+          <div className="ed-cat-overlay" onClick={close}>
+            <div className="ed-cat" style={{ maxWidth: 760 }} onClick={(e) => e.stopPropagation()}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                <strong style={{ fontSize: 17 }}>💡 Suggestions pour votre activité</strong>
+                <button onClick={close} style={mini}>✕</button>
+              </div>
+              {!biz ? (
+                <>
+                  <p style={{ color: "var(--muted)", fontSize: 13, marginBottom: 14 }}>
+                    Choisissez votre type d&apos;activité : on vous propose les sections les plus utiles et un style adapté, à ajouter en un clic.
+                  </p>
+                  <div className="ed-tpl-grid">
+                    {BIZ_TYPES.map((b) => (
+                      <button key={b.id} className="ed-tpl" onClick={() => setBizSel(b.id)}>
+                        <span className="em">{b.emoji}</span>
+                        <span className="nm">{b.name}</span>
+                        <span className="ct">{b.blocks.length} sections conseillées</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => setBizSel(null)} className="btn btn-ghost" style={{ marginBottom: 12, padding: "6px 11px", fontSize: 12.5 }}>← Autres activités</button>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 6 }}>
+                    <span style={{ fontSize: 26 }}>{biz.emoji}</span>
+                    <strong style={{ fontSize: 16 }}>{biz.name}</strong>
+                  </div>
+                  {biz.tip && <p style={{ color: "var(--muted)", fontSize: 13, marginBottom: 14, lineHeight: 1.5 }}>💡 {biz.tip}</p>}
+                  <button className="btn btn-primary" style={{ justifyContent: "center", width: "100%", fontWeight: 800, marginBottom: 16 }}
+                    onClick={() => { applyBizStyle(biz); close(); }}>
+                    🎨 Appliquer le style suggéré (thème, police, design du profil &amp; QR)
+                  </button>
+                  <div className="lbl" style={{ marginBottom: 8 }}>Sections recommandées</div>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {biz.blocks.map((tp) => {
+                      const def = BLOCK_MAP[tp];
+                      const has = present.has(tp);
+                      return (
+                        <div key={tp} style={{ display: "flex", alignItems: "center", gap: 10, border: "1px solid var(--line)", borderRadius: 11, padding: "10px 12px" }}>
+                          <span style={{ fontSize: 18, width: 24, textAlign: "center" }}>{def?.icon}</span>
+                          <span style={{ flex: 1, fontSize: 13.5, fontWeight: 600 }}>{BLOCK_SHORT[tp] || def?.name || tp}</span>
+                          {has ? (
+                            <span style={{ fontSize: 12, fontWeight: 700, color: "#16a34a" }}>✓ Déjà présent</span>
+                          ) : (
+                            <button className="btn btn-primary" style={{ padding: "6px 13px", fontSize: 12.5, fontWeight: 700 }}
+                              onClick={() => addBlock(tp)}>+ Ajouter</button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

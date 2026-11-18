@@ -214,7 +214,9 @@ function renderBlock(block: Block, cardId: string, custom?: Card["custom"]): Rea
       }
       const prodCard = (i: Dict, k: number) => (
         <a key={k} href={s(i.url) || "#"} className="kc-prod">
-          <span className="bgimg" style={{ backgroundImage: s(i.image) ? `url('${s(i.image)}')` : undefined, background: s(i.image) ? undefined : "linear-gradient(135deg, var(--c-accent), var(--c-accent2))" }} />
+          <span className="bgimg" style={s(i.image)
+            ? { backgroundImage: `url('${s(i.image)}')` }
+            : { background: "linear-gradient(135deg, var(--c-accent), var(--c-accent2))" }} />
           <span className="ov" />
           {s(i.price) && <span className="pr">{s(i.price)}</span>}
           <span className="info">
@@ -552,6 +554,66 @@ function renderBlock(block: Block, cardId: string, custom?: Card["custom"]): Rea
           </>
         );
       }
+      if (hstyle === "elegant") {
+        return (
+          <>
+            {head}
+            <div className="kc-h-elegant">
+              {items.map((i, k) => {
+                const isToday = s(i.day).toLowerCase().startsWith(todayName.slice(0, 4));
+                const closed = /ferm/i.test(s(i.hours));
+                return (
+                  <div key={k} className={`row${isToday ? " today" : ""}${closed ? " off" : ""}`} style={{ animationDelay: `${k * 50}ms` }}>
+                    <span className="day">{s(i.day)}</span>
+                    <span className="lead" />
+                    <span className="hrs">{closed ? "Fermé" : animDigits(s(i.hours) || "—", k)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        );
+      }
+      if (hstyle === "grid") {
+        return (
+          <>
+            {head}
+            <div className="kc-h-grid">
+              {items.map((i, k) => {
+                const isToday = s(i.day).toLowerCase().startsWith(todayName.slice(0, 4));
+                const closed = /ferm/i.test(s(i.hours));
+                return (
+                  <div key={k} className={`cell${isToday ? " today" : ""}${closed ? " off" : ""}`} style={{ animationDelay: `${k * 45}ms` }}>
+                    <span className="day">{s(i.day)}</span>
+                    <span className="hrs">{closed ? "Fermé" : animDigits(s(i.hours) || "—", k)}</span>
+                    {isToday && <span className="now">Aujourd&apos;hui</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        );
+      }
+      if (hstyle === "band") {
+        return (
+          <>
+            {head}
+            <div className="kc-h-bandes">
+              {items.map((i, k) => {
+                const isToday = s(i.day).toLowerCase().startsWith(todayName.slice(0, 4));
+                const closed = /ferm/i.test(s(i.hours));
+                return (
+                  <div key={k} className={`bar${isToday ? " today" : ""}${closed ? " off" : ""}`} style={{ animationDelay: `${k * 50}ms` }}>
+                    <span className="dot" />
+                    <span className="day">{s(i.day)}</span>
+                    <span className="hrs">{closed ? "Fermé" : animDigits(s(i.hours) || "—", k)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        );
+      }
       if (hstyle === "photo") {
         const ovNum = typeof d.overlay === "number" ? d.overlay : parseFloat(s(d.overlay));
         const ov = isFinite(ovNum) ? Math.min(100, Math.max(0, ovNum)) / 100 : 0.55;
@@ -818,7 +880,24 @@ function renderBlock(block: Block, cardId: string, custom?: Card["custom"]): Rea
     }
     case "loyalty":
       return <LoyaltyCard cardId={cardId} blockId={block.id} data={d} />;
-    case "splitter":
+    case "splitter": {
+      const st = s(d.style) || "ligne";
+      const label = s(d.label);
+      const ic = s(d.icon);
+      if (st === "espace") return <div className="kc-split-space" />;
+      if (st === "label" || label) {
+        return (
+          <div className="kc-split kc-split--label">
+            <span className="ln" />
+            <span className="tx">{ic && <span className="ic">{ic}</span>}{label || "•"}</span>
+            <span className="ln" />
+          </div>
+        );
+      }
+      if (st === "points") return <div className="kc-split kc-split--points"><i /><i /><i /></div>;
+      if (st === "etoile") return <div className="kc-split kc-split--star"><span>{ic || "✦"}</span></div>;
+      return <div className={`kc-split kc-split--${st}`} />;
+    }
     case "profile":
     case "chatbot":
       return null; // gérés par le hero / la bulle flottante
@@ -840,6 +919,9 @@ export default function CardRenderer({ card, actions }: { card: Card; actions?: 
     "--c-font": fontStack, "--c-ov": overlay,
     "--c-ovcolor": custom?.overlayColor || "#0A0A0C",
     "--c-r": `${typeof custom?.radius === "number" ? custom.radius : 20}px`,
+    "--kc-pagepad": `${typeof custom?.pagePad === "number" ? custom.pagePad : 11}px`,
+    "--kc-gap": `${typeof custom?.blockGap === "number" ? custom.blockGap : 8}px`,
+    "--kc-secpad": `${typeof custom?.secPad === "number" ? custom.secPad : 12}px`,
     ...(custom?.align ? { textAlign: custom.align } : {}),
   } as React.CSSProperties;
 
@@ -889,7 +971,7 @@ export default function CardRenderer({ card, actions }: { card: Card; actions?: 
   // Sections = tous les blocs sauf ceux absorbés par le hero, le chatbot et les séparateurs.
   const sections = card.blocks.filter((b) => {
     if (absorbedIds.has(b.id)) return false;
-    if (b.type === "chatbot" || b.type === "splitter") return false;
+    if (b.type === "chatbot") return false;
     return true;
   });
 
@@ -960,12 +1042,64 @@ export default function CardRenderer({ card, actions }: { card: Card; actions?: 
             const dir = ad ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ad)}` : "";
             const webHref = web && !/^https?:\/\//i.test(web) ? `https://${web}` : web;
             const webLabel = web.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+            const cst = custom?.heroContactStyle || "";
+            type CItem = { k: string; ic: string; label: string; value: string; href: string; ext?: boolean };
+            const items: CItem[] = [];
+            if (ph) items.push({ k: "p", ic: "📞", label: "Appeler", value: ph, href: `tel:${ph.replace(/\s/g, "")}` });
+            if (em) items.push({ k: "e", ic: "✉️", label: "Email", value: em, href: `mailto:${em}` });
+            if (ad) items.push({ k: "a", ic: "📍", label: "Itinéraire", value: ad, href: dir, ext: true });
+            if (web) items.push({ k: "w", ic: "🌐", label: "Site web", value: webLabel, href: webHref, ext: true });
+            const ext = (it: CItem) => (it.ext ? { target: "_blank", rel: "noopener" } : {});
+            if (cst === "icons") {
+              return (
+                <div className="kc-hc kc-hc--icons">
+                  {items.map((it) => (
+                    <a key={it.k} href={it.href} {...ext(it)} className="pod" aria-label={it.label}><span className="ic">{it.ic}</span></a>
+                  ))}
+                </div>
+              );
+            }
+            if (cst === "buttons") {
+              return (
+                <div className="kc-hc kc-hc--buttons">
+                  {items.map((it) => (
+                    <a key={it.k} href={it.href} {...ext(it)} className="btn"><span className="ic">{it.ic}</span><span className="lb">{it.label}</span></a>
+                  ))}
+                </div>
+              );
+            }
+            if (cst === "cards") {
+              return (
+                <div className="kc-hc kc-hc--cards">
+                  {items.map((it) => (
+                    <a key={it.k} href={it.href} {...ext(it)} className="cd"><span className="ic">{it.ic}</span><span className="lb">{it.label}</span></a>
+                  ))}
+                </div>
+              );
+            }
+            if (cst === "minimal") {
+              return (
+                <div className="kc-hc kc-hc--minimal">
+                  {items.map((it) => (
+                    <a key={it.k} href={it.href} {...ext(it)} className="lnk"><span className="ic">{it.ic}</span>{it.value}</a>
+                  ))}
+                </div>
+              );
+            }
+            if (cst === "bar") {
+              return (
+                <div className="kc-hc kc-hc--bar">
+                  {items.map((it) => (
+                    <a key={it.k} href={it.href} {...ext(it)} className="seg" aria-label={it.label}><span className="ic">{it.ic}</span></a>
+                  ))}
+                </div>
+              );
+            }
             return (
               <div className="kc-hero-contact">
-                {ph && <a className="row" href={`tel:${ph.replace(/\s/g, "")}`}><span className="ic">📞</span><span className="tx">{ph}</span></a>}
-                {em && <a className="row" href={`mailto:${em}`}><span className="ic">✉️</span><span className="tx">{em}</span></a>}
-                {ad && <a className="row" href={dir} target="_blank" rel="noopener"><span className="ic">📍</span><span className="tx">{ad}</span></a>}
-                {web && <a className="row" href={webHref} target="_blank" rel="noopener"><span className="ic">🌐</span><span className="tx">{webLabel}</span></a>}
+                {items.map((it) => (
+                  <a key={it.k} className="row" href={it.href} {...ext(it)}><span className="ic">{it.ic}</span><span className="tx">{it.value}</span></a>
+                ))}
               </div>
             );
           })()}
@@ -996,7 +1130,7 @@ export default function CardRenderer({ card, actions }: { card: Card; actions?: 
           };
           return (
             <section key={b.id}
-              className={`kc-sec${["video", "social", "welcome"].includes(b.type) ? " kc-sec--flush" : ["gallery", "carousel", "media", "product", "around"].includes(b.type) ? " kc-sec--media" : ""}${bd.__noBg === true ? " kc-sec--nobg" : ""}${ts ? " kc-sec--tscale" : ""}${tc ? " kc-sec--tcolor" : ""}${fk && CARD_FONTS[fk] ? " kc-sec--font" : ""}${al ? ` kc-al-${al}` : ""}${typeof bd.__anim === "string" && bd.__anim ? ` kc-a-${bd.__anim}` : ""}`}
+              className={`kc-sec${["video", "social", "welcome", "splitter"].includes(b.type) ? " kc-sec--flush" : ["gallery", "carousel", "media", "product", "around"].includes(b.type) ? " kc-sec--media" : ""}${bd.__noBg === true ? " kc-sec--nobg" : ""}${ts ? " kc-sec--tscale" : ""}${tc ? " kc-sec--tcolor" : ""}${fk && CARD_FONTS[fk] ? " kc-sec--font" : ""}${al ? ` kc-al-${al}` : ""}${typeof bd.__anim === "string" && bd.__anim ? ` kc-a-${bd.__anim}` : ""}`}
               style={perBlock}>
               {content}
             </section>

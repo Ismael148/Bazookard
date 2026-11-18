@@ -73,8 +73,21 @@ export const BLOCK_DEFS: BlockDef[] = [
   },
   {
     type: "splitter", name: "Séparateur", icon: "—", category: "Identité",
-    defaults: {},
-    fields: [],
+    defaults: { style: "ligne", label: "", icon: "" },
+    fields: [
+      { key: "style", label: "Style du séparateur", type: "select", options: [
+        ["ligne", "Ligne fine"],
+        ["ligne-degrade", "Ligne dégradée (fondu)"],
+        ["pointille", "Pointillés"],
+        ["points", "Trois points"],
+        ["etoile", "Symbole central (✦)"],
+        ["vague", "Vague"],
+        ["label", "Titre centré (avec texte)"],
+        ["espace", "Espace vide (invisible)"],
+      ] },
+      { key: "label", label: "Texte au centre (style « Titre centré »)", type: "text", placeholder: "Nos services" },
+      { key: "icon", label: "Icône / emoji au centre (optionnel)", type: "text", placeholder: "✦" },
+    ],
   },
   // --- Contact ---
   {
@@ -431,12 +444,15 @@ export const BLOCK_DEFS: BlockDef[] = [
     fields: [
       { key: "title", label: "Titre", type: "text" },
       { key: "style", label: "Style d'affichage", type: "select", options: [
-        ["cards", "Cartes à icônes (moderne) ✨"],
+        ["elegant", "Élégant — lignes raffinées ✨"],
+        ["grid", "Grille moderne (2 colonnes) ◳"],
+        ["band", "Bandeaux colorés"],
+        ["cards", "Cartes à icônes (moderne)"],
         ["glow", "Néon / glow (fun) 🌈"],
         ["photo", "Photo d'ambiance (fun) 📸"],
         ["digital", "Digital LED (animé)"],
         ["pills", "Capsules premium"],
-        ["timeline", "Timeline élégante"],
+        ["timeline", "Timeline"],
         ["minimal", "Minimal chic"],
         ["", "Classique (liste)"],
       ] },

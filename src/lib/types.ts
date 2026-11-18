@@ -53,6 +53,11 @@ export interface CardCustom {
   saveBtnBg?: string;                                         // fond du bouton « Enregistrer le contact »
   saveBtnInk?: string;                                        // couleur du texte du bouton « Enregistrer le contact »
   qrColor?: string;                                           // couleur principale (sombre) du QR code
+  qrStyle?: string;                                           // design de la carte QR en bas (classic, minimal, gradient, badge, dark, ticket)
+  heroContactStyle?: string;                                  // présentation des coordonnées du profil (rows, buttons, icons, minimal, cards, bar)
+  pagePad?: number;                                           // marge horizontale extérieure de la carte (0–24 px)
+  blockGap?: number;                                          // espace vertical entre les blocs (0–28 px)
+  secPad?: number;                                            // marge intérieure des blocs/sections (0–22 px)
 }
 
 export const CARD_FONTS: Record<string, { label: string; stack: string }> = {

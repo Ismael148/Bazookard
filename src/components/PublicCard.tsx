@@ -131,25 +131,69 @@ export default function PublicCard({ slug }: { slug: string }) {
             const qs = typeof card.custom?.qrSize === "number" ? Math.min(260, Math.max(120, card.custom.qrSize)) : 172;
             const logo = Math.round(qs * 0.26);
             const qrAccent = (card.custom?.qrColor && /^#([0-9a-f]{3,8})$/i.test(card.custom.qrColor)) ? card.custom.qrColor : t.accent;
-            return (
-            <div style={{
-              textAlign: "center", background: t.surface, border: `2px solid ${qrAccent}`, borderRadius: 22, padding: 20,
-              boxShadow: `0 16px 40px -14px ${qrAccent}`,
-              marginTop: typeof card.custom?.qrMt === "number" ? card.custom.qrMt : 0,
-              marginBottom: typeof card.custom?.qrMb === "number" ? card.custom.qrMb : 0,
-              maxWidth: qs + 56, marginLeft: "auto", marginRight: "auto",
-            }}>
+            const qstyle = card.custom?.qrStyle || "classic";
+            const mt = typeof card.custom?.qrMt === "number" ? card.custom.qrMt : 0;
+            const mb = typeof card.custom?.qrMb === "number" ? card.custom.qrMb : 0;
+            const base: React.CSSProperties = { marginTop: mt, marginBottom: mb, marginLeft: "auto", marginRight: "auto" };
+            const caption = "Scannez pour partager cette carte";
+            const qrInner = (
               <div style={{ position: "relative", width: qs, height: qs, margin: "0 auto" }}>
                 <img src={qr} alt="QR" width={qs} height={qs} style={{ width: qs, height: qs, borderRadius: 14, display: "block" }} />
-                {/* Logo au centre du QR */}
                 <span style={{ position: "absolute", top: "50%", left: "50%", transform: "translate(-50%,-50%)", width: logo, height: logo, borderRadius: logo * 0.28, background: "#fff", display: "grid", placeItems: "center", boxShadow: "0 2px 10px rgba(0,0,0,.28)", overflow: "hidden", padding: Math.round(logo * 0.13), boxSizing: "border-box" }}>
                   {qrLogo
                     ? <span style={{ width: "100%", height: "100%", backgroundImage: `url('${qrLogo}')`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" }} />
                     : <LogoMark size={Math.round(logo * 0.64)} ink="#17140C" accent={t.accent} />}
                 </span>
               </div>
-              <div style={{ color: t.soft, fontSize: 11.5, marginTop: 10, fontWeight: 600 }}>Scannez pour partager cette carte</div>
-            </div>
+            );
+            if (qstyle === "minimal") {
+              return (
+                <div style={{ ...base, textAlign: "center", maxWidth: qs + 24 }}>
+                  {qrInner}
+                  <div style={{ color: t.soft, fontSize: 11.5, marginTop: 10, fontWeight: 600 }}>{caption}</div>
+                </div>
+              );
+            }
+            if (qstyle === "gradient") {
+              return (
+                <div style={{ ...base, textAlign: "center", borderRadius: 24, padding: 20, maxWidth: qs + 64, background: `linear-gradient(145deg, ${t.accent}, ${t.accent2})`, boxShadow: `0 18px 44px -16px ${qrAccent}` }}>
+                  <div style={{ background: "#fff", borderRadius: 18, padding: 14, display: "inline-block" }}>{qrInner}</div>
+                  <div style={{ color: "#fff", fontSize: 12, marginTop: 12, fontWeight: 700 }}>📲 {caption}</div>
+                </div>
+              );
+            }
+            if (qstyle === "dark") {
+              return (
+                <div style={{ ...base, textAlign: "center", borderRadius: 24, padding: 20, maxWidth: qs + 64, background: "#101014", border: "1px solid rgba(255,255,255,.08)", boxShadow: "0 20px 50px -18px rgba(0,0,0,.7)" }}>
+                  <div style={{ background: "#fff", borderRadius: 16, padding: 12, display: "inline-block" }}>{qrInner}</div>
+                  <div style={{ color: "#E8E6E1", fontSize: 12, marginTop: 12, fontWeight: 600, letterSpacing: ".02em" }}>{caption}</div>
+                </div>
+              );
+            }
+            if (qstyle === "badge") {
+              return (
+                <div style={{ ...base, textAlign: "center", borderRadius: 26, padding: "16px 20px 18px", maxWidth: qs + 70, background: t.surface, border: `1px solid ${t.line}`, boxShadow: "0 14px 40px -18px rgba(0,0,0,.35)" }}>
+                  <span style={{ display: "inline-block", fontSize: 11, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase", color: t.accentInk, background: `linear-gradient(135deg, ${t.accent}, ${t.accent2})`, padding: "5px 14px", borderRadius: 999, marginBottom: 12 }}>📲 Scannez-moi</span>
+                  {qrInner}
+                  <div style={{ color: t.soft, fontSize: 11.5, marginTop: 10, fontWeight: 600 }}>{caption}</div>
+                </div>
+              );
+            }
+            if (qstyle === "ticket") {
+              return (
+                <div style={{ ...base, position: "relative", textAlign: "center", borderRadius: 18, padding: 20, maxWidth: qs + 60, background: t.surface, border: `2px dashed ${qrAccent}` }}>
+                  <span style={{ position: "absolute", left: -9, top: "50%", transform: "translateY(-50%)", width: 18, height: 18, borderRadius: "50%", background: t.bg }} />
+                  <span style={{ position: "absolute", right: -9, top: "50%", transform: "translateY(-50%)", width: 18, height: 18, borderRadius: "50%", background: t.bg }} />
+                  {qrInner}
+                  <div style={{ color: t.soft, fontSize: 11.5, marginTop: 12, fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase" }}>{caption}</div>
+                </div>
+              );
+            }
+            return (
+              <div style={{ ...base, textAlign: "center", background: t.surface, border: `2px solid ${qrAccent}`, borderRadius: 22, padding: 20, boxShadow: `0 16px 40px -14px ${qrAccent}`, maxWidth: qs + 56 }}>
+                {qrInner}
+                <div style={{ color: t.soft, fontSize: 11.5, marginTop: 10, fontWeight: 600 }}>{caption}</div>
+              </div>
             );
           })()}
           {!card.custom?.hideCredit && (
