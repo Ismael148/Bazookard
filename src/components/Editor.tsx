@@ -568,6 +568,13 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
                   </label>
                 </div>
                 <div style={{ gridColumn: "1/-1" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 12.5, color: "var(--muted)", cursor: "pointer" }}>
+                    <input type="checkbox" checked={card.custom?.hideShare === true}
+                      onChange={(e) => setCustom({ hideShare: e.target.checked })} style={{ accentColor: "#E8A800" }} />
+                    Masquer les boutons « Partager » / « Copier le lien »
+                  </label>
+                </div>
+                <div style={{ gridColumn: "1/-1" }}>
                   <label className="lbl">Mention « Propulsé par » (bas de carte)</label>
                   <input className="in" value={card.custom?.credit ?? "Bazookard"}
                     placeholder="Bazookard"
@@ -629,6 +636,18 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
                         onChange={(e) => updateBlock(selBlock.id, { ...(selBlock.data as Dict), __radius: Number(e.target.value) })}
                         style={{ width: "100%", accentColor: "#E8A800" }} />
                     </div>
+                    <div>
+                      <label className="lbl">Épaisseur de la bordure : {Number((selBlock.data as Dict).__borderW ?? 0)}px</label>
+                      <input type="range" min={0} max={12} value={Number((selBlock.data as Dict).__borderW ?? 0)} disabled={!perms.editText}
+                        onChange={(e) => updateBlock(selBlock.id, { ...(selBlock.data as Dict), __borderW: Number(e.target.value) })}
+                        style={{ width: "100%", accentColor: "#E8A800" }} />
+                    </div>
+                    <div>
+                      <ColorField label="Couleur de la bordure"
+                        value={String((selBlock.data as Dict).__borderColor ?? "") || "#E8A800"}
+                        onChange={(v) => updateBlock(selBlock.id, { ...(selBlock.data as Dict), __borderColor: v })}
+                        onReset={() => updateBlock(selBlock.id, { ...(selBlock.data as Dict), __borderColor: "" })} />
+                    </div>
                     <div style={{ gridColumn: "1/-1" }}>
                       <ColorField label="Couleur de l'ombre de la vidéo"
                         value={String((selBlock.data as Dict).__shadowColor ?? "") || "#000000"}
@@ -670,6 +689,33 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
                     </div>
                   );
                 })()}
+
+                {["gallery", "carousel", "media", "iframe"].includes(def.type) && (
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 12px" }}>
+                    <div>
+                      <label className="lbl">Ombre du bloc</label>
+                      <select className="in" value={String((selBlock.data as Dict).__shadow ?? "")} disabled={!perms.editText}
+                        onChange={(e) => updateBlock(selBlock.id, { ...(selBlock.data as Dict), __shadow: e.target.value })}>
+                        <option value="">Automatique</option>
+                        <option value="aucune">Aucune</option>
+                        <option value="douce">Douce</option>
+                        <option value="forte">Forte</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="lbl">Épaisseur de la bordure : {Number((selBlock.data as Dict).__borderW ?? 0)}px</label>
+                      <input type="range" min={0} max={12} value={Number((selBlock.data as Dict).__borderW ?? 0)} disabled={!perms.editText}
+                        onChange={(e) => updateBlock(selBlock.id, { ...(selBlock.data as Dict), __borderW: Number(e.target.value) })}
+                        style={{ width: "100%", accentColor: "#E8A800" }} />
+                    </div>
+                    <div style={{ gridColumn: "1/-1" }}>
+                      <ColorField label="Couleur de la bordure"
+                        value={String((selBlock.data as Dict).__borderColor ?? "") || "#E8A800"}
+                        onChange={(v) => updateBlock(selBlock.id, { ...(selBlock.data as Dict), __borderColor: v })}
+                        onReset={() => updateBlock(selBlock.id, { ...(selBlock.data as Dict), __borderColor: "" })} />
+                    </div>
+                  </div>
+                )}
 
                 {["gallery", "carousel", "media", "events", "offers", "product", "around", "equipment"].includes(def.type) && (
                   <div>

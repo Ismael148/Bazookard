@@ -52,6 +52,19 @@ function renderBlock(block: Block, cardId: string, custom?: Card["custom"]): Rea
   // Format « original » : l'image garde ses proportions naturelles, sans recadrage
   const orig = bf === "original" || (!bf && shape === "original");
   const carH2 = bf === "vertical" ? 236 : bf === "pano" ? 120 : carH;
+  // Bordure (contour) + ombre reglables par bloc (image/galerie/carousel/media/iframe)
+  const frame = ((): { border?: string; boxShadow?: string } => {
+    const bw = Math.max(0, Math.min(12, Number((d as Dict).__borderW) || 0));
+    const bcRaw = s((d as Dict).__borderColor);
+    const bc = /^#([0-9a-f]{3,8})$/i.test(bcRaw) ? bcRaw : "var(--c-accent)";
+    const border = bw > 0 ? `${bw}px solid ${bc}` : undefined;
+    const sh = s((d as Dict).__shadow);
+    const boxShadow = sh === "aucune" ? "none"
+      : sh === "forte" ? "0 16px 40px -10px rgba(0,0,0,.5)"
+      : sh === "douce" ? "0 10px 22px -10px rgba(0,0,0,.3)"
+      : imShadow;
+    return { border, boxShadow };
+  })();
   switch (block.type) {
     case "headline":
       return (
@@ -114,7 +127,7 @@ function renderBlock(block: Block, cardId: string, custom?: Card["custom"]): Rea
     case "media":
       return (
         <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          {s(d.image) && <img src={s(d.image)} alt="" style={orig ? { width: 120, height: "auto", borderRadius: 12, flexShrink: 0, boxShadow: imShadow } : bratio ? { width: 120, aspectRatio: bratio, borderRadius: 12, objectFit: "cover", flexShrink: 0, boxShadow: imShadow } : { width: 88, height: 88, borderRadius: 14, objectFit: "cover", flexShrink: 0, boxShadow: imShadow }} />}
+          {s(d.image) && <img src={s(d.image)} alt="" style={orig ? { width: 120, height: "auto", borderRadius: 12, flexShrink: 0, boxShadow: frame.boxShadow, border: frame.border } : bratio ? { width: 120, aspectRatio: bratio, borderRadius: 12, objectFit: "cover", flexShrink: 0, boxShadow: frame.boxShadow, border: frame.border } : { width: 88, height: 88, borderRadius: 14, objectFit: "cover", flexShrink: 0, boxShadow: frame.boxShadow, border: frame.border }} />}
           <p style={{ color: "var(--c-soft)", fontSize: 13.5, lineHeight: 1.5 }}>{s(d.text)}</p>
         </div>
       );
@@ -126,16 +139,17 @@ function renderBlock(block: Block, cardId: string, custom?: Card["custom"]): Rea
           cols={galCols}
           aspect={bratio || (round ? "1" : ratio || "1")}
           round={round}
-          shadow={imShadow}
+          shadow={frame.boxShadow}
+          border={frame.border}
         />
       );
     case "carousel": {
       // orig = image pleine largeur à sa taille naturelle (1 par vue, défilement).
       const imgStyle = (): React.CSSProperties => orig
-        ? { width: "100%", height: "auto", objectFit: "contain", borderRadius: 14, display: "block", boxShadow: imShadow }
+        ? { width: "100%", height: "auto", objectFit: "contain", borderRadius: 14, display: "block", boxShadow: frame.boxShadow, border: frame.border }
         : round
-        ? { width: carH, height: carH, objectFit: "cover", borderRadius: "50%", flexShrink: 0, boxShadow: imShadow }
-        : { height: carH2, aspectRatio: bratio || (!ratio || ratio === "1" ? undefined : ratio), objectFit: "cover", borderRadius: 14, flexShrink: 0, boxShadow: imShadow };
+        ? { width: carH, height: carH, objectFit: "cover", borderRadius: "50%", flexShrink: 0, boxShadow: frame.boxShadow, border: frame.border }
+        : { height: carH2, aspectRatio: bratio || (!ratio || ratio === "1" ? undefined : ratio), objectFit: "cover", borderRadius: 14, flexShrink: 0, boxShadow: frame.boxShadow, border: frame.border };
       // Défilement auto réglable dans l'éditeur (__slideSec, en secondes ; 0 = manuel)
       const slideMs = Math.max(0, Math.round(Number(d.__slideSec) || 0)) * 1000;
       return (
@@ -156,8 +170,12 @@ function renderBlock(block: Block, cardId: string, custom?: Card["custom"]): Rea
         : hasCol ? `0 16px 44px -8px ${sc(0.6)}`
         : imShadow;
       const vRadius = typeof d.__radius === "number" ? d.__radius : undefined;
+      const vbw = Math.max(0, Math.min(12, Number(d.__borderW) || 0));
+      const vbcRaw = s(d.__borderColor);
+      const vbc = /^#([0-9a-f]{3,8})$/i.test(vbcRaw) ? vbcRaw : "var(--c-accent)";
+      const vBorder = vbw > 0 ? `${vbw}px solid ${vbc}` : "none";
       return embed ? (
-        <iframe src={embed} style={{ width: "100%", aspectRatio: ar, border: "none", borderRadius: vRadius !== undefined ? vRadius : "var(--c-r, 20px)", boxShadow: vShadow, display: "block" }} allowFullScreen />
+        <iframe src={embed} style={{ width: "100%", aspectRatio: ar, border: vBorder, borderRadius: vRadius !== undefined ? vRadius : "var(--c-r, 20px)", boxShadow: vShadow, display: "block" }} allowFullScreen />
       ) : null;
     }
     case "podcast":
@@ -194,7 +212,7 @@ function renderBlock(block: Block, cardId: string, custom?: Card["custom"]): Rea
       );
     }
     case "iframe":
-      return s(d.url) ? <iframe src={s(d.url)} style={{ width: "100%", height: Number(d.height) || 320, border: "1px solid var(--c-line)", borderRadius: 14 }} /> : null;
+      return s(d.url) ? <iframe src={s(d.url)} style={{ width: "100%", height: Number(d.height) || 320, border: frame.border || "1px solid var(--c-line)", borderRadius: 14, boxShadow: frame.boxShadow }} /> : null;
     case "product": {
       const items = arr(d.items).filter((i) => s(i.title));
       if (!items.length) return null;

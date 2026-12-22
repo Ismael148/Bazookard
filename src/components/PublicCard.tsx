@@ -41,6 +41,7 @@ export default function PublicCard({ slug }: { slug: string }) {
   const [msgs, setMsgs] = useState<{ role: "user" | "assistant"; content: string }[]>([]);
   const [draft, setDraft] = useState("");
   const [typing, setTyping] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -98,6 +99,38 @@ export default function PublicCard({ slug }: { slug: string }) {
     a.href = URL.createObjectURL(new Blob([v], { type: "text/vcard" }));
     a.download = (name || "contact").replace(/\s+/g, "_") + ".vcf";
     a.click();
+  }
+
+  async function copyLink() {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = url; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      try { document.execCommand("copy"); } catch {}
+      document.body.removeChild(ta);
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  }
+
+  async function shareCard() {
+    const url = window.location.href;
+    const title = card?.title || "Carte de visite";
+    const nav = navigator as Navigator & { share?: (d: { title?: string; text?: string; url?: string }) => Promise<void> };
+    if (typeof nav.share === "function") {
+      try {
+        await nav.share({ title, text: title, url });
+        if (card) trackEvent(card.id, "tap");
+        return;
+      } catch {
+        // partage annule par l'utilisateur -> on ne fait rien
+        return;
+      }
+    }
+    copyLink();
   }
 
   function cardText(): string {
@@ -222,6 +255,18 @@ export default function PublicCard({ slug }: { slug: string }) {
               </div>
             );
           })()}
+          {!card.custom?.hideShare && (
+            <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap", marginTop: 18 }}>
+              <button type="button" onClick={shareCard} className="kc-share-btn"
+                style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "11px 20px", borderRadius: 999, border: "none", cursor: "pointer", fontSize: 13.5, fontWeight: 700, color: t.accentInk, background: `linear-gradient(135deg, ${t.accent}, ${t.accent2})`, boxShadow: `0 10px 26px -12px ${t.accent}` }}>
+                <span style={{ fontSize: 15 }}>📤</span> Partager
+              </button>
+              <button type="button" onClick={copyLink} className="kc-share-btn"
+                style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "11px 20px", borderRadius: 999, cursor: "pointer", fontSize: 13.5, fontWeight: 700, color: t.ink, background: t.surface, border: `1px solid ${t.line}` }}>
+                <span style={{ fontSize: 15 }}>{copied ? "✓" : "🔗"}</span> {copied ? "Lien copié" : "Copier le lien"}
+              </button>
+            </div>
+          )}
           {!card.custom?.hideCredit && (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 3, color: t.soft, fontSize: 12, marginTop: 16 }}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>

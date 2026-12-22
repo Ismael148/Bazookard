@@ -36,6 +36,7 @@ export interface CardCustom {
   hideCredit?: boolean;                                       // masquer complètement la mention « Propulsé par »
   qrLogo?: string;                                            // logo affiché au centre du QR code
   hideQr?: boolean;                                           // masquer le QR code en bas de carte
+  hideShare?: boolean;                                       // masquer les boutons Partager / Copier le lien
   qrSize?: number;                                            // taille du QR code (120–260 px)
   qrMt?: number;                                              // marge au-dessus du QR (0–60 px)
   qrMb?: number;                                              // marge en dessous du QR (0–60 px)

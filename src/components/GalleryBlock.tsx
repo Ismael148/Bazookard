@@ -7,8 +7,8 @@ import { useEffect, useState } from "react";
 type Dict = Record<string, unknown>;
 const s = (v: unknown) => (typeof v === "string" ? v : "");
 
-export default function GalleryBlock({ items, orig, cols, aspect, round, shadow }: {
-  items: Dict[]; orig: boolean; cols: number; aspect: string; round: boolean; shadow?: string;
+export default function GalleryBlock({ items, orig, cols, aspect, round, shadow, border }: {
+  items: Dict[]; orig: boolean; cols: number; aspect: string; round: boolean; shadow?: string; border?: string;
 }) {
   const pics = (items || []).filter((i) => s(i.image));
   const [open, setOpen] = useState<number | null>(null);
@@ -35,8 +35,8 @@ export default function GalleryBlock({ items, orig, cols, aspect, round, shadow 
         : { display: "grid", gridTemplateColumns: `repeat(${cols}, 1fr)`, gap: 7 }}>
         {pics.map((i, k) => {
           const img = orig
-            ? <img src={s(i.image)} alt="" style={{ width: "100%", height: "auto", display: "block", borderRadius: 12, boxShadow: shadow }} />
-            : <img src={s(i.image)} alt="" style={{ width: "100%", aspectRatio: aspect, objectFit: "cover", borderRadius: round ? "50%" : 10, boxShadow: shadow }} />;
+            ? <img src={s(i.image)} alt="" style={{ width: "100%", height: "auto", display: "block", borderRadius: 12, boxShadow: shadow, border }} />
+            : <img src={s(i.image)} alt="" style={{ width: "100%", aspectRatio: aspect, objectFit: "cover", borderRadius: round ? "50%" : 10, boxShadow: shadow, border }} />;
           return (
             <button key={k} type="button" className="kc-gal-cell" onClick={() => setOpen(k)} aria-label="Agrandir l'image">
               {img}
