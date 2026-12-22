@@ -10,6 +10,30 @@ import { LogoMark } from "@/components/Logo";
 
 type Dict = Record<string, unknown>;
 
+// Le fond du QR est toujours blanc : les modules doivent rester sombres pour
+// garantir le contraste. Sur un theme fonce, la couleur de texte (ink) est
+// claire -> on bascule sur une couleur sombre de secours, sinon le QR disparait.
+function isDarkEnough(hex: string): boolean {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  let h = m[1];
+  if (h.length === 3) h = h.split("").map((c) => c + c).join("");
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255; // 0 = noir, 1 = blanc
+  return lum < 0.55; // assez sombre pour rester lisible sur fond blanc
+}
+
+// Couleur des modules du QR : on privilegie la couleur choisie (qrColor), sinon
+// la couleur de texte du theme, et on retombe sur une couleur sombre de secours
+// si le choix est trop clair (sinon le QR devient invisible sur son fond blanc).
+function qrModuleColor(preferred: string | undefined, ink: string): string {
+  if (preferred && isDarkEnough(preferred)) return preferred;
+  if (isDarkEnough(ink)) return ink;
+  return "#111111";
+}
+
 export default function PublicCard({ slug }: { slug: string }) {
   const [card, setCard] = useState<Card | null | undefined>(undefined);
   const [qr, setQr] = useState<string>("");
@@ -29,8 +53,10 @@ export default function PublicCard({ slug }: { slug: string }) {
   useEffect(() => {
     if (!card) return;
     const ink = resolveTheme(card).ink;
+    const preferredQr = (card.custom?.qrColor && /^#([0-9a-f]{3,8})$/i.test(card.custom.qrColor)) ? card.custom.qrColor : undefined;
+    const qrDark = qrModuleColor(preferredQr, ink);
     // niveau H : tolère le logo au centre sans casser la lecture du QR
-    QRCode.toDataURL(window.location.href, { width: 320, margin: 1, errorCorrectionLevel: "H", color: { dark: ink, light: "#ffffff" } })
+    QRCode.toDataURL(window.location.href, { width: 320, margin: 1, errorCorrectionLevel: "H", color: { dark: qrDark, light: "#ffffff" } })
       .then(setQr).catch(() => {});
   }, [card]);
 
