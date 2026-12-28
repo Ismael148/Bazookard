@@ -85,11 +85,12 @@ export async function saveCard(card: Card): Promise<void> {
   const sb = createClient();
   const { data: u } = await sb.auth.getUser();
   if (!u.user) return;
-  await sb.from("cards").upsert({
+  const { error } = await sb.from("cards").upsert({
     id: card.id, owner_id: u.user.id, slug: card.slug, title: card.title,
     theme_index: card.themeIndex, custom: card.custom ?? null, blocks: card.blocks,
     workspace_id: card.workspaceId ?? null,
   });
+  if (error) throw new Error(error.message);
 }
 
 async function insertCard(title: string, themeIndex: number, blocks: Card["blocks"], workspaceId?: string | null): Promise<Card | null> {

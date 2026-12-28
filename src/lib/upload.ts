@@ -46,39 +46,37 @@ export function processImage(file: File, opts: UploadOptions = {}): Promise<stri
   });
 }
 
+/** Envoie une image (data URL) vers Supabase Storage, avec réessais.
+ *  En production on NE retombe PAS sur une data URL base64 : cela alourdit
+ *  la carte (plusieurs centaines de Ko par image inlinée) et finit par faire
+ *  échouer l'enregistrement. En cas d'échec réel, on lève une erreur visible. */
+async function storageUpload(dataUrl: string, tag = ""): Promise<string> {
+  const sb = createClient();
+  const { data: u } = await sb.auth.getUser();
+  if (!u.user) return dataUrl; // mode démo / non connecté : repli data URL
+  const blob = await (await fetch(dataUrl)).blob();
+  const ext = blob.type.includes("webp") ? "webp"
+    : blob.type.includes("png") ? "png"
+    : blob.type.includes("gif") ? "gif" : "jpg";
+  let lastErr = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const path = `${u.user.id}/${Date.now()}-${tag}${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error } = await sb.storage.from("karte-images").upload(path, blob, { contentType: blob.type, upsert: false });
+    if (!error) return sb.storage.from("karte-images").getPublicUrl(path).data.publicUrl;
+    lastErr = error.message || String(error);
+  }
+  throw new Error("Échec de l'envoi de l'image vers le stockage. " + lastErr);
+}
+
 /** Point d'entrée unique : Supabase Storage si configuré, sinon data URL (démo). */
 export async function uploadImage(file: File, opts?: UploadOptions): Promise<string> {
   const dataUrl = await processImage(file, opts);
   if (!supabaseEnabled()) return dataUrl;
-
-  // Supabase Storage : upload du fichier compressé → URL publique CDN
-  try {
-    const sb = createClient();
-    const { data: u } = await sb.auth.getUser();
-    if (!u.user) return dataUrl; // pas connecté : repli local
-    const blob = await (await fetch(dataUrl)).blob();
-    const ext = blob.type.includes("webp") ? "webp" : "jpg";
-    const path = `${u.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { error } = await sb.storage.from("karte-images").upload(path, blob, { contentType: blob.type });
-    if (error) return dataUrl;
-    return sb.storage.from("karte-images").getPublicUrl(path).data.publicUrl;
-  } catch {
-    return dataUrl;
-  }
+  return storageUpload(dataUrl);
 }
 
 /** Envoie une image déjà recadrée (data URL) : Storage si configuré, sinon telle quelle. */
 export async function uploadDataUrl(dataUrl: string): Promise<string> {
   if (!supabaseEnabled()) return dataUrl;
-  try {
-    const sb = createClient();
-    const { data: u } = await sb.auth.getUser();
-    if (!u.user) return dataUrl;
-    const blob = await (await fetch(dataUrl)).blob();
-    const ext = blob.type.includes("webp") ? "webp" : "jpg";
-    const path = `${u.user.id}/${Date.now()}-crop-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { error } = await sb.storage.from("karte-images").upload(path, blob, { contentType: blob.type });
-    if (error) return dataUrl;
-    return sb.storage.from("karte-images").getPublicUrl(path).data.publicUrl;
-  } catch { return dataUrl; }
+  return storageUpload(dataUrl, "crop-");
 }

@@ -30,8 +30,8 @@ export default function ImageInput({ value, onChange, disabled = false, placehol
       // qui détruirait l'animation). Les autres formats ouvrent l'outil de recadrage.
       if (isGif) onChange(url);
       else setCropSrc(url);
-    } catch {
-      setErr("Impossible de lire cette image.");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Impossible de lire cette image.");
     } finally { setBusy(false); }
   }
 
@@ -42,7 +42,9 @@ export default function ImageInput({ value, onChange, disabled = false, placehol
         onCancel={() => setCropSrc(null)}
         onDone={async (dataUrl) => {
           setCropSrc(null); setBusy(true);
-          try { onChange(await uploadDataUrl(dataUrl)); } finally { setBusy(false); }
+          try { onChange(await uploadDataUrl(dataUrl)); setErr(""); }
+          catch (e) { setErr(e instanceof Error ? e.message : "Échec de l'envoi de l'image."); }
+          finally { setBusy(false); }
         }}
         onSkip={async () => { const v = cropSrc; setCropSrc(null); onChange(v); }}
       />

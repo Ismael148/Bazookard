@@ -1,7 +1,7 @@
 "use client";
 // Éditeur Bazookard v2 — 3 colonnes : blocs (gauche) · aperçu live (centre) · réglages (droite).
 // Cliquer un bloc à gauche ouvre ses réglages à droite. Fluide, sans accordéons.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { Card, Block } from "@/lib/types";
 import { THEMES, CARD_THEMES, CARD_FONTS, cardTheme, type CardCustom } from "@/lib/types";
@@ -35,6 +35,10 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
   initial: Card; perms?: Permissions; backHref?: string; backLabel?: string; onLogout?: () => void; onSave?: (c: Card) => void;
 }) {
   const [card, setCard] = useState<Card>(initial);
+  // Référence toujours à jour vers la dernière carte committée : évite qu'une
+  // mise à jour asynchrone (upload d'image) écrase une autre via une closure périmée.
+  const cardRef = useRef<Card>(initial);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [sel, setSel] = useState<Sel>(card.blocks[0]?.id ?? (perms.editStructure ? "style" : null));
   const [adding, setAdding] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -43,6 +47,7 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
   const [tplConfirm, setTplConfirm] = useState<CardTemplate | null>(null);
   const [toDelete, setToDelete] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [saveErr, setSaveErr] = useState(false);
   // Historique pour l'annulation en 1 clic (suppression de section, application de modèle…)
   const [history, setHistory] = useState<Card[]>([]);
   const [undoToast, setUndoToast] = useState<string | null>(null);
@@ -66,7 +71,7 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
   }, [onLogout]);
   const closeTour = () => { setTourOpen(false); try { localStorage.setItem(EDITOR_TOUR_SEEN, "1"); } catch {} };
 
-  function pushHistory() { setHistory((h) => [...h.slice(-29), card]); }
+  function pushHistory() { setHistory((h) => [...h.slice(-29), cardRef.current]); }
   function undo() {
     if (!history.length) return;
     const prev = history[history.length - 1];
@@ -81,7 +86,7 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
     if (!perms.editStructure) return;
     const blocks = templateBlocks(tpl, uid);
     pushHistory();
-    commit({ ...card, themeIndex: tpl.themeIndex, custom: undefined, blocks });
+    commit({ ...cardRef.current, themeIndex: tpl.themeIndex, custom: undefined, blocks });
     setSel(blocks[0]?.id ?? null);
     setPicking(false);
     setTplConfirm(null);
@@ -90,61 +95,86 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
   /** Applique le préréglage de design d'un type d'activité (thème + police + design profil/QR). */
   function applyBizStyle(biz: BizType) {
     if (!perms.editStructure) return;
-    commit({ ...card, themeIndex: biz.themeIndex, custom: { ...card.custom, font: biz.font, ...(biz.custom || {}) } });
+    const c = cardRef.current;
+    commit({ ...c, themeIndex: biz.themeIndex, custom: { ...c.custom, font: biz.font, ...(biz.custom || {}) } });
   }
 
-  function saveNow() {
-    void import("@/lib/admin-db").then((m) => m.syncWorkspaceSlug(card.id, card.slug)).catch(() => {});
-    commit({ ...card });
-    setSaved(true); setTimeout(() => setSaved(false), 1800);
+  async function persist(c: Card): Promise<boolean> {
+    try {
+      if (onSave) await onSave(c);
+      else await saveCard(c);
+      setSaveErr(false);
+      return true;
+    } catch {
+      setSaveErr(true);
+      return false;
+    }
+  }
+  // Enregistrement auto (léger debounce) : on sauvegarde TOUJOURS la dernière
+  // version connue (cardRef), jamais une closure potentiellement périmée.
+  function scheduleSave() {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => { void persist(cardRef.current); }, 500);
+  }
+  async function saveNow() {
+    void import("@/lib/admin-db").then((m) => m.syncWorkspaceSlug(cardRef.current.id, cardRef.current.slug)).catch(() => {});
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+    const ok = await persist(cardRef.current);
+    if (ok) { setSaved(true); setTimeout(() => setSaved(false), 1800); }
   }
   function commit(next: Card) {
+    cardRef.current = next;
     setCard(next);
-    if (onSave) onSave(next);
-    else void saveCard(next);
+    scheduleSave();
   }
   function updateBlock(id: string, data: Dict) {
     if (!perms.editText) return;
-    commit({ ...card, blocks: card.blocks.map((b) => (b.id === id ? { ...b, data } : b)) });
+    const c = cardRef.current;
+    commit({ ...c, blocks: c.blocks.map((b) => (b.id === id ? { ...b, data } : b)) });
   }
   function addBlock(type: Block["type"]) {
     if (!perms.editStructure) return;
     const b = newBlock(type);
-    commit({ ...card, blocks: [...card.blocks, b] });
+    const c = cardRef.current;
+    commit({ ...c, blocks: [...c.blocks, b] });
     setSel(b.id);
     setAdding(false);
   }
   function removeBlock(id: string) {
     if (!canDelete) return;
-    const blk = card.blocks.find((b) => b.id === id);
+    const c = cardRef.current;
+    const blk = c.blocks.find((b) => b.id === id);
     const nm = blk ? String((blk.data as Dict).__name ?? BLOCK_MAP[blk.type]?.name ?? "Section") : "Section";
     pushHistory();
-    commit({ ...card, blocks: card.blocks.filter((b) => b.id !== id) });
+    commit({ ...c, blocks: c.blocks.filter((b) => b.id !== id) });
     if (sel === id) setSel(null);
     setUndoToast(`Section « ${nm} » supprimée`);
   }
   function setCustom(patch: Partial<CardCustom>) {
     if (!perms.editStructure) return;
-    commit({ ...card, custom: { ...card.custom, ...patch } });
+    const c = cardRef.current;
+    commit({ ...c, custom: { ...c.custom, ...patch } });
   }
   function move(id: string, dir: -1 | 1) {
     if (!perms.editStructure) return;
-    const i = card.blocks.findIndex((b) => b.id === id);
+    const c = cardRef.current;
+    const i = c.blocks.findIndex((b) => b.id === id);
     const j = i + dir;
-    if (j < 0 || j >= card.blocks.length) return;
-    const blocks = [...card.blocks];
+    if (j < 0 || j >= c.blocks.length) return;
+    const blocks = [...c.blocks];
     [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
-    commit({ ...card, blocks });
+    commit({ ...c, blocks });
   }
 
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
   function dropOn(target: number) {
     if (dragIdx === null || dragIdx === target || !perms.editStructure) { setDragIdx(null); return; }
-    const blocks = [...card.blocks];
+    const c = cardRef.current;
+    const blocks = [...c.blocks];
     const [moved] = blocks.splice(dragIdx, 1);
     blocks.splice(target, 0, moved);
-    commit({ ...card, blocks });
+    commit({ ...c, blocks });
     setDragIdx(null);
     setOverIdx(null);
   }
@@ -175,7 +205,7 @@ export default function Editor({ initial, perms = FULL, backHref = "/dashboard",
               🔒 Publication gérée par Adamkom by JJP
             </span>
           )}
-          <button onClick={saveNow} className="btn btn-primary">{saved ? "✓ Enregistré" : "💾 Enregistrer"}</button>
+          <button onClick={saveNow} className="btn btn-primary">{saveErr ? "⚠️ Échec — réessayer" : saved ? "✓ Enregistré" : "💾 Enregistrer"}</button>
           <Link href={`/${card.slug}`} target="_blank" className="btn">👁 Aperçu public</Link>
         </div>
       </div>
