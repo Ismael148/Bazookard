@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import PublicCard from "@/components/PublicCard";
 
+// Carte publique = donnée vivante : jamais de cache de route, toujours
+// la dernière version enregistrée (sinon les sections ajoutées n'apparaissent pas).
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
 // Carte publique à la racine : bazookard.adamkom.com/mon-commerce
 
 type Dict = Record<string, unknown>;
@@ -15,7 +20,7 @@ async function fetchCard(slug: string): Promise<{ title: string; blocks: Dict[] 
   try {
     const res = await fetch(
       `${base}/rest/v1/cards?slug=eq.${encodeURIComponent(slug)}&published=eq.true&select=title,blocks&limit=1`,
-      { headers: { apikey: key, Authorization: `Bearer ${key}` }, next: { revalidate: 60 } }
+      { headers: { apikey: key, Authorization: `Bearer ${key}` }, cache: "no-store" }
     );
     if (!res.ok) return null;
     const rows = (await res.json()) as { title: string; blocks: Dict[] }[];
